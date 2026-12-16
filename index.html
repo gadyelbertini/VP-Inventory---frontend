@@ -37,6 +37,17 @@
   .colunas th, .colunas td { padding:6px 8px; }
   .num { text-align:right; white-space:nowrap; }
   #status { color:var(--suave); }
+  dialog { width:min(420px, 92vw); background:var(--papel); color:var(--texto); border:1px solid var(--linha); border-radius:8px; padding:20px; }
+  dialog::backdrop { background:rgba(0,0,0,.5); }
+  dialog h2 { margin:0 0 12px; font-size:1.2rem; }
+  dialog input { width:100%; margin-top:4px; }
+  dialog.grande { width:min(760px, 96vw); }
+  .campos { display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:10px; margin-bottom:16px; }
+  .campos label.marca { display:flex; align-items:center; gap:8px; }
+  dialog .marca input { width:auto; margin:0; }
+  dialog td input { width:100px; margin:0; }
+  .lista-itens { max-height:45vh; overflow:auto; margin-top:10px; }
+  .acoes { display:flex; justify-content:flex-end; gap:8px; margin-top:12px; }
   @media (max-width:700px) { .colunas { grid-template-columns:1fr; } }
 </style>
 </head>
@@ -46,6 +57,8 @@
   <div class="barra">
     <input id="busca" type="search" placeholder="Buscar por número, fornecedor, local ou material" aria-label="Buscar entradas">
     <button id="atualizar">Atualizar</button>
+    <button id="novo">Cadastrar item</button>
+    <button id="novaEntrada">Adicionar entrada</button>
   </div>
   <p id="status" role="status"></p>
   <div class="rolagem">
@@ -54,7 +67,60 @@
       <tbody id="lista"></tbody>
     </table>
   </div>
+  <p id="aviso" role="status"></p>
 </main>
+
+<dialog id="janela">
+  <h2>Cadastrar item</h2>
+  <form id="form">
+    <label>Nome do item<input id="nome" required></label>
+    <p id="erro" role="alert"></p>
+    <div class="acoes">
+      <button type="button" id="cancelar">Cancelar</button>
+      <button id="salvar">Salvar item</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="janelaEntrada" class="grande">
+  <h2>Adicionar entrada</h2>
+  <form id="formEntrada">
+    <div class="campos">
+      <label>Número<input name="numero" required></label>
+      <label>Data<input name="data-entrada" type="date" required></label>
+      <label>Fornecedor<input name="fornecedor" required></label>
+      <label>Remetente<input name="Remetente" required></label>
+      <label>Local de entrada<input name="local-entrada" required></label>
+      <label>Local de destino<input name="local-destino" required></label>
+      <label class="marca"><input name="confere" type="checkbox">Entrada conferida</label>
+    </div>
+    <button type="button" id="abrirItens">Adicionar item</button>
+    <div class="rolagem lista-itens">
+      <table>
+        <thead><tr><th>Material</th><th class="num">Quantidade</th><th class="num">Valor</th><th></th></tr></thead>
+        <tbody id="selecionados"></tbody>
+      </table>
+    </div>
+    <p id="erroEntrada" role="alert"></p>
+    <div class="acoes">
+      <button type="button" id="cancelarEntrada">Cancelar</button>
+      <button id="salvarEntrada">Salvar entrada</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="janelaItens" class="grande">
+  <h2>Escolher materiais</h2>
+  <input id="buscaItem" type="search" placeholder="Buscar por nome ou ID" aria-label="Buscar material">
+  <div class="rolagem lista-itens">
+    <table>
+      <thead><tr><th>ID</th><th>Material</th><th>Quantidade</th><th>Valor (R$)</th><th></th></tr></thead>
+      <tbody id="catalogo"></tbody>
+    </table>
+  </div>
+  <p id="avisoItem" role="status"></p>
+  <div class="acoes"><button type="button" id="fecharItens">Concluir</button></div>
+</dialog>
 
 <script>
 const API = "https://vp-inventory-backend.onrender.com";
@@ -151,6 +217,150 @@ lista.addEventListener("keydown", ev => {
 });
 busca.addEventListener("input", mostrar);
 document.getElementById("atualizar").addEventListener("click", carregar);
+
+const janela = document.getElementById("janela");
+const form = document.getElementById("form");
+const campoNome = document.getElementById("nome");
+const erro = document.getElementById("erro");
+const salvar = document.getElementById("salvar");
+
+document.getElementById("novo").addEventListener("click", () => {
+  form.reset();
+  erro.textContent = "";
+  janela.showModal();
+});
+document.getElementById("cancelar").addEventListener("click", () => janela.close());
+
+form.addEventListener("submit", async ev => {
+  ev.preventDefault();
+  const material = campoNome.value.trim();
+  if (!material) { erro.textContent = "Digite o nome do item."; return; }
+
+  salvar.disabled = true;
+  erro.textContent = "Salvando...";
+  try {
+    // Busca a lista atual para continuar a sequência de IDs
+    const atuais = await buscarJson("/materiais");
+    const id = Math.max(0, ...atuais.map(x => Number(x.id) || 0)) + 1;
+
+    const res = await fetch(API + "/materiais", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, material })
+    });
+    if (!res.ok) throw new Error(`erro ${res.status}`);
+
+    nomes.set(String(id), material);
+    janela.close();
+    document.getElementById("aviso").textContent = `Item "${material}" adicionado com o ID ${id}.`;
+  } catch (err) {
+    erro.textContent = `Não foi possível salvar (${err.message}). Tente de novo.`;
+  } finally {
+    salvar.disabled = false;
+  }
+});
+
+const $ = id => document.getElementById(id);
+let itensEntrada = [];
+
+function mostrarSelecionados() {
+  $("selecionados").innerHTML = itensEntrada.map((i, n) => `<tr>
+    <td>${esc(nomeMaterial(i.id))}</td><td class="num">${esc(i.quantidade)}</td><td class="num">${dinheiro(i.valor)}</td>
+    <td class="num"><button type="button" data-remover="${n}">Remover</button></td></tr>`).join("")
+    || '<tr><td colspan="4">Nenhum item. Clique em Adicionar item.</td></tr>';
+}
+
+function mostrarCatalogo() {
+  const termo = $("buscaItem").value.trim().toLowerCase();
+  $("catalogo").innerHTML = [...nomes]
+    .filter(([id, nome]) => `${id} ${nome}`.toLowerCase().includes(termo))
+    .map(([id, nome]) => `<tr data-id="${esc(id)}">
+      <td>${esc(id)}</td><td>${esc(nome)}</td>
+      <td><input class="qtd" type="number" min="0.01" step="any" aria-label="Quantidade"></td>
+      <td><input class="valor" type="number" min="0" step="0.01" aria-label="Valor"></td>
+      <td><button type="button">Adicionar</button></td></tr>`).join("")
+    || '<tr><td colspan="5">Nenhum material encontrado.</td></tr>';
+}
+
+function limparEntrada() {
+  $("formEntrada").reset();
+  $("erroEntrada").textContent = "";
+  itensEntrada = [];
+  mostrarSelecionados();
+}
+
+$("novaEntrada").addEventListener("click", () => {
+  mostrarSelecionados();
+  $("janelaEntrada").showModal();
+});
+$("cancelarEntrada").addEventListener("click", () => { limparEntrada(); $("janelaEntrada").close(); });
+
+$("abrirItens").addEventListener("click", () => {
+  $("buscaItem").value = "";
+  $("avisoItem").textContent = "";
+  mostrarCatalogo();
+  $("janelaItens").showModal();
+});
+$("fecharItens").addEventListener("click", () => $("janelaItens").close());
+$("buscaItem").addEventListener("input", mostrarCatalogo);
+
+$("catalogo").addEventListener("click", ev => {
+  if (!ev.target.matches("button")) return;
+  const linha = ev.target.closest("tr");
+  const id = Number(linha.dataset.id);
+  const quantidade = Number(linha.querySelector(".qtd").value);
+  const valor = linha.querySelector(".valor").value;
+
+  if (!(quantidade > 0)) { $("avisoItem").textContent = "Informe uma quantidade maior que zero."; return; }
+
+  const item = { id, quantidade };
+  if (valor !== "") item.valor = Number(valor);
+
+  // Se o material já está na entrada, substitui os dados
+  const posicao = itensEntrada.findIndex(i => i.id === id);
+  if (posicao >= 0) itensEntrada[posicao] = item;
+  else itensEntrada.push(item);
+
+  mostrarSelecionados();
+  $("avisoItem").textContent = `${nomeMaterial(id)}: ${posicao >= 0 ? "atualizado" : "adicionado"}.`;
+});
+
+$("selecionados").addEventListener("click", ev => {
+  const n = ev.target.dataset.remover;
+  if (n === undefined) return;
+  itensEntrada.splice(Number(n), 1);
+  mostrarSelecionados();
+});
+
+$("formEntrada").addEventListener("submit", async ev => {
+  ev.preventDefault();
+  if (!itensEntrada.length) { $("erroEntrada").textContent = "Adicione pelo menos um item."; return; }
+
+  const campos = Object.fromEntries(new FormData(ev.target));
+  $("salvarEntrada").disabled = true;
+  $("erroEntrada").textContent = "Salvando...";
+  try {
+    const atuais = await buscarJson("/entradas");
+    const id = Math.max(0, ...atuais.map(x => Number(x.id) || 0)) + 1;
+    const entrada = { id, ...campos, confere: campos.confere === "on", materiais: itensEntrada };
+
+    const res = await fetch(API + "/entradas", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(entrada)
+    });
+    if (!res.ok) throw new Error(`erro ${res.status}`);
+
+    limparEntrada();
+    $("janelaEntrada").close();
+    $("aviso").textContent = `Entrada ${entrada.numero} salva.`;
+    await carregar();
+  } catch (err) {
+    $("erroEntrada").textContent = `Não foi possível salvar (${err.message}). Tente de novo.`;
+  } finally {
+    $("salvarEntrada").disabled = false;
+  }
+});
 
 carregar();
 </script>
