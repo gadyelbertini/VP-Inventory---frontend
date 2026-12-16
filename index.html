@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Entradas de estoque | VP Universaliza</title>
+<style>
+  :root { --fundo:#eef2f3; --papel:#fff; --texto:#14262e; --suave:#5b6e76; --linha:#d5dee1;
+          --agua:#0b6e8a; --realce:#e3f1f5; --ok:#1d7a4a; --alerta:#9a5b00; color-scheme:light; }
+  @media (prefers-color-scheme: dark) {
+    :root { --fundo:#0f1a1f; --papel:#17252c; --texto:#e4eef1; --suave:#9ab0b8; --linha:#2b3d45;
+            --agua:#5cc3de; --realce:#1e343d; --ok:#6fd39c; --alerta:#f0b65a; color-scheme:dark; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--fundo); color:var(--texto); font:15px/1.5 "Segoe UI", system-ui, sans-serif; }
+  main { max-width:1100px; margin:0 auto; padding:24px 16px; }
+  h1 { margin:0 0 16px; font-size:1.6rem; border-left:6px solid var(--agua); padding-left:12px; }
+  .barra { display:flex; gap:8px; margin-bottom:12px; }
+  input, button { font:inherit; color:inherit; background:var(--papel); border:1px solid var(--linha); border-radius:6px; padding:8px 12px; }
+  input { flex:1; min-width:0; }
+  button { cursor:pointer; }
+  :focus-visible { outline:2px solid var(--agua); outline-offset:-2px; }
+  .rolagem { overflow-x:auto; background:var(--papel); border:1px solid var(--linha); border-radius:8px; }
+  table { width:100%; border-collapse:collapse; }
+  th, td { text-align:left; padding:10px 14px; border-bottom:1px solid var(--linha); }
+  th { color:var(--suave); font-weight:600; font-size:.85rem; }
+  tr.entrada { cursor:pointer; }
+  tr.entrada:hover, tr.entrada.aberta { background:var(--realce); }
+  .seta { display:inline-block; width:1.2em; color:var(--agua); }
+  .ok { color:var(--ok); font-weight:600; }
+  .pendente { color:var(--alerta); font-weight:600; }
+  .detalhe > td { padding:0; }
+  .colunas { display:grid; grid-template-columns:1fr 2fr; gap:24px; padding:16px 20px; border-left:6px solid var(--agua); }
+  dl { margin:0; display:grid; grid-template-columns:auto 1fr; gap:4px 12px; align-content:start; }
+  dt { color:var(--suave); }
+  dd { margin:0; }
+  .colunas th, .colunas td { padding:6px 8px; }
+  .num { text-align:right; white-space:nowrap; }
+  #status { color:var(--suave); }
+  @media (max-width:700px) { .colunas { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Entradas de estoque</h1>
+  <div class="barra">
+    <input id="busca" type="search" placeholder="Buscar por número, fornecedor, local ou material" aria-label="Buscar entradas">
+    <button id="atualizar">Atualizar</button>
+  </div>
+  <p id="status" role="status"></p>
+  <div class="rolagem">
+    <table>
+      <thead><tr><th>Número</th><th>Data</th><th>Fornecedor</th><th>Destino</th><th>Itens</th><th>Situação</th></tr></thead>
+      <tbody id="lista"></tbody>
+    </table>
+  </div>
+</main>
+
+<script>
+const API = "https://vp-inventory-backend.onrender.com";
+const lista = document.getElementById("lista");
+const busca = document.getElementById("busca");
+const status = document.getElementById("status");
+
+let entradas = [];
+let nomes = new Map();
+let aberta = null;
+
+// Protege contra HTML digitado nos dados
+const esc = v => String(v ?? "-").replace(/[&<>"']/g,
+  c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+
+const data = v => v ? v.split("-").reverse().join("/") : "-";
+const dinheiro = v => v == null ? "-" : Number(v).toLocaleString("pt-BR", { style:"currency", currency:"BRL" });
+const nomeMaterial = id => nomes.get(String(id)) ?? `Material ${id} não cadastrado`;
+
+async function buscarJson(caminho) {
+  const res = await fetch(API + caminho);
+  if (!res.ok) throw new Error(`erro ${res.status}`);
+  return res.json();
+}
+
+async function carregar() {
+  status.textContent = "Carregando... o primeiro acesso pode levar cerca de um minuto.";
+  try {
+    const [e, m] = await Promise.all([buscarJson("/entradas"), buscarJson("/materiais")]);
+    entradas = e;
+    nomes = new Map(m.map(x => [String(x.id), x.material]));
+    mostrar();
+  } catch (err) {
+    status.textContent = `Não foi possível carregar (${err.message}). Clique em Atualizar.`;
+  }
+}
+
+function detalhe(e) {
+  const itens = (e.materiais ?? []).map(i => `
+    <tr><td>${esc(nomeMaterial(i.id))}</td><td class="num">${esc(i.quantidade)}</td><td class="num">${dinheiro(i.valor)}</td></tr>`).join("");
+
+  return `<tr class="detalhe"><td colspan="6"><div class="colunas">
+    <dl>
+      <dt>Número</dt><dd>${esc(e.numero)}</dd>
+      <dt>Data</dt><dd>${esc(data(e["data-entrada"]))}</dd>
+      <dt>Fornecedor</dt><dd>${esc(e.fornecedor)}</dd>
+      <dt>Remetente</dt><dd>${esc(e.Remetente)}</dd>
+      <dt>Entrada</dt><dd>${esc(e["local-entrada"])}</dd>
+      <dt>Destino</dt><dd>${esc(e["local-destino"])}</dd>
+    </dl>
+    <table>
+      <thead><tr><th>Material</th><th class="num">Quantidade</th><th class="num">Valor</th></tr></thead>
+      <tbody>${itens || '<tr><td colspan="3">Nenhum material nesta entrada.</td></tr>'}</tbody>
+    </table>
+  </div></td></tr>`;
+}
+
+function mostrar() {
+  const termo = busca.value.trim().toLowerCase();
+  const filtradas = entradas.filter(e => [e.numero, e.fornecedor, e["local-entrada"], e["local-destino"],
+    ...(e.materiais ?? []).map(i => nomeMaterial(i.id))].join(" ").toLowerCase().includes(termo));
+
+  lista.innerHTML = filtradas.map(e => {
+    const ativa = String(e.id) === aberta;
+    return `<tr class="entrada ${ativa ? "aberta" : ""}" data-id="${esc(e.id)}" tabindex="0" aria-expanded="${ativa}">
+      <td><span class="seta">${ativa ? "▾" : "▸"}</span>${esc(e.numero)}</td>
+      <td>${esc(data(e["data-entrada"]))}</td>
+      <td>${esc(e.fornecedor)}</td>
+      <td>${esc(e["local-destino"])}</td>
+      <td>${(e.materiais ?? []).length}</td>
+      <td class="${e.confere ? "ok" : "pendente"}">${e.confere ? "Conferida" : "Pendente"}</td>
+    </tr>${ativa ? detalhe(e) : ""}`;
+  }).join("");
+
+  status.textContent = filtradas.length ? `${filtradas.length} entrada(s)` : "Nenhuma entrada encontrada.";
+}
+
+function alternar(linha) {
+  const id = linha.dataset.id;
+  aberta = aberta === id ? null : id;
+  mostrar();
+  lista.querySelector(`tr[data-id="${CSS.escape(id)}"]`)?.focus();
+}
+
+lista.addEventListener("click", ev => {
+  const linha = ev.target.closest("tr.entrada");
+  if (linha) alternar(linha);
+});
+lista.addEventListener("keydown", ev => {
+  if ((ev.key === "Enter" || ev.key === " ") && ev.target.matches("tr.entrada")) {
+    ev.preventDefault();
+    alternar(ev.target);
+  }
+});
+busca.addEventListener("input", mostrar);
+document.getElementById("atualizar").addEventListener("click", carregar);
+
+carregar();
+</script>
+</body>
+</html>
