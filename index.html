@@ -54,6 +54,23 @@
   .campos label.marca { display:flex; align-items:center; gap:8px; }
   dialog .marca input { width:auto; margin:0; }
   [role="alert"] { color:var(--erro); min-height:1.5em; margin:0; }
+  .dados-grid { display:grid; grid-template-columns:1fr minmax(180px, 260px); gap:24px; align-items:start; }
+  .anexo { display:flex; flex-direction:column; gap:8px; }
+  .anexo h3 { margin:0; font-size:.85rem; color:var(--suave); font-weight:600; }
+  .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+  .envio { position:relative; display:flex; align-items:center; justify-content:center; text-align:center; min-height:140px; padding:12px;
+           border:2px dashed var(--linha); border-radius:8px; color:var(--suave); cursor:pointer; }
+  .envio:hover, .envio:focus-within { border-color:var(--agua); color:var(--agua); }
+  .miniatura { display:flex; flex-direction:column; gap:6px; padding:8px; width:100%; text-align:left; }
+  .miniatura .previa { display:flex; align-items:center; justify-content:center; height:180px; background:#fff; color:#555;
+                       border:1px solid var(--linha); border-radius:4px; overflow:hidden; }
+  .miniatura img { max-width:100%; max-height:100%; display:block; }
+  .miniatura .nome { font-size:.85rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .botao { position:relative; display:inline-block; margin:0; background:var(--papel); border:1px solid var(--linha); border-radius:6px; padding:8px 12px; cursor:pointer; }
+  .botao:focus-within { outline:2px solid var(--agua); outline-offset:-2px; }
+  dialog.pdf { width:min(1000px, 96vw); }
+  dialog iframe { width:100%; height:70vh; border:1px solid var(--linha); border-radius:6px; background:#fff; }
+  @media (max-width:700px) { .dados-grid { grid-template-columns:1fr; } }
   .nav { display:flex; gap:8px; margin-bottom:16px; }
   .nav button[aria-current="true"] { background:var(--agua); border-color:var(--agua); color:var(--papel); font-weight:600; }
   .acoes { display:flex; justify-content:flex-end; gap:8px; margin-top:12px; }
@@ -123,6 +140,7 @@
       <label>Remetente<input name="Remetente" required></label>
       <label>Local de entrada<input name="local-entrada" required></label>
       <label>Local de destino<input name="local-destino" required></label>
+      <label>Total da nota (R$)<input name="total-nota" type="number" min="0" step="0.01"></label>
       <label class="marca"><input name="confere" type="checkbox">Entrada conferida</label>
     </div>
     <p id="erroEntrada" role="alert"></p>
@@ -133,13 +151,25 @@
   </form>
 </dialog>
 
+<!-- Consulta do PDF da nota -->
+<dialog id="janelaPdf" class="grande pdf">
+  <h2 id="tituloPdf">PDF da nota</h2>
+  <iframe id="quadroPdf" title="Visualização do PDF"></iframe>
+  <p id="avisoPdf" role="alert"></p>
+  <div class="acoes">
+    <label class="botao">Substituir PDF<input id="trocarPdf" class="sr" type="file" accept="application/pdf"></label>
+    <button type="button" id="exportarPdf">Exportar</button>
+    <button type="button" id="fecharPdf">Fechar</button>
+  </div>
+</dialog>
+
 <!-- Adicionar / editar material de uma entrada -->
 <dialog id="janelaMaterial">
   <h2 id="tituloMaterial">Adicionar material</h2>
   <form id="formMaterial">
     <label>Material<select id="matId" required></select></label>
     <label>Quantidade<input id="matQtd" type="number" min="0.01" step="any" required></label>
-    <label>Valor (R$)<input id="matValor" type="number" min="0" step="0.01"></label>
+    <label>Valor unitário (R$)<input id="matValor" type="number" min="0" step="0.01"></label>
     <p id="erroMaterial" role="alert"></p>
     <div class="acoes">
       <button type="button" id="cancelarMaterial">Cancelar</button>
@@ -148,8 +178,10 @@
   </form>
 </dialog>
 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script>
 const API = "https://vp-inventory-backend.onrender.com";
+if (window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
 const $ = id => document.getElementById(id);
 const lista = $("lista");
 const busca = $("busca");
@@ -170,6 +202,9 @@ const data = v => v ? v.split("-").reverse().join("/") : "-";
 const dinheiro = v => v == null ? "-" : Number(v).toLocaleString("pt-BR", { style:"currency", currency:"BRL" });
 const nomeMaterial = id => nomes.get(String(id)) ?? `Material ${id} não cadastrado`;
 const atual = () => entradas.find(e => String(e.id) === aberta);
+const cents = v => Math.round(v * 100) / 100;
+const totalItem = i => i.valor == null ? null : cents(Number(i.quantidade) * Number(i.valor));
+const totalMateriais = e => cents((e.materiais ?? []).reduce((soma, i) => soma + (totalItem(i) ?? 0), 0));
 
 async function buscarJson(caminho) {
   const res = await fetch(API + caminho);
@@ -200,23 +235,24 @@ async function carregar() {
 }
 
 function painelDados(e) {
-  return `<dl>
+  return `<div class="dados-grid"><div><dl>
       <dt>Número</dt><dd>${esc(e.numero)}</dd>
       <dt>Data</dt><dd>${esc(data(e["data-entrada"]))}</dd>
       <dt>Fornecedor</dt><dd>${esc(e.fornecedor)}</dd>
       <dt>Remetente</dt><dd>${esc(e.Remetente)}</dd>
       <dt>Entrada</dt><dd>${esc(e["local-entrada"])}</dd>
       <dt>Destino</dt><dd>${esc(e["local-destino"])}</dd>
+      <dt>Total da nota</dt><dd><strong>${dinheiro(e["total-nota"])}</strong></dd>
     </dl>
     <div class="linha-acoes">
       <button type="button" data-acao="editar-entrada">Editar entrega</button>
       <button type="button" class="perigo" data-acao="excluir-entrada">Excluir entrega</button>
-    </div>`;
+    </div></div>${anexoHtml(e)}</div>`;
 }
 
 function painelMateriais(e) {
   const itens = (e.materiais ?? []).map((i, n) => `
-    <tr><td>${esc(nomeMaterial(i.id))}</td><td class="num">${esc(i.quantidade)}</td><td class="num">${dinheiro(i.valor)}</td>
+    <tr><td>${esc(nomeMaterial(i.id))}</td><td class="num">${esc(i.quantidade)}</td><td class="num">${dinheiro(i.valor)}</td><td class="num">${dinheiro(totalItem(i))}</td>
     <td class="num"><div class="linha-acoes" style="justify-content:flex-end">
       <button type="button" data-acao="editar-material" data-i="${n}">Editar</button>
       <button type="button" class="perigo" data-acao="excluir-material" data-i="${n}">Excluir</button>
@@ -224,8 +260,9 @@ function painelMateriais(e) {
 
   return `<div class="topo-materiais"><button type="button" data-acao="novo-material">Adicionar material</button></div>
     <div class="rolagem"><table>
-      <thead><tr><th>Material</th><th class="num">Quantidade</th><th class="num">Valor</th><th></th></tr></thead>
-      <tbody>${itens || '<tr><td colspan="4">Nenhum material nesta entrada.</td></tr>'}</tbody>
+      <thead><tr><th>Material</th><th class="num">Quantidade</th><th class="num">Valor unitário</th><th class="num">Valor total</th><th></th></tr></thead>
+      <tbody>${itens || '<tr><td colspan="5">Nenhum material nesta entrada.</td></tr>'}</tbody>
+      ${itens ? `<tfoot><tr><th colspan="3" style="text-align:right">Total dos materiais</th><td class="num"><strong>${dinheiro(totalMateriais(e))}</strong></td><td></td></tr></tfoot>` : ""}
     </table></div>`;
 }
 
@@ -258,6 +295,8 @@ function mostrar() {
   }).join("");
 
   status.textContent = filtradas.length ? `${filtradas.length} entrada(s)` : "Nenhuma entrada encontrada.";
+  const aberto = atual();
+  if (aberto?.anexo && aba === "dados") garantirMiniatura(aberto);
 }
 
 function alternar(linha) {
@@ -279,7 +318,7 @@ async function salvarMateriais(e, materiais) {
 function abrirEdicaoEntrada(e) {
   editandoEntrada = e.id;
   $("formEntrada").reset();
-  for (const campo of ["numero", "data-entrada", "fornecedor", "Remetente", "local-entrada", "local-destino"]) {
+  for (const campo of ["numero", "data-entrada", "fornecedor", "Remetente", "local-entrada", "local-destino", "total-nota"]) {
     $("formEntrada").elements[campo].value = e[campo] ?? "";
   }
   $("formEntrada").elements.confere.checked = !!e.confere;
@@ -344,6 +383,7 @@ lista.addEventListener("click", ev => {
     switch (botao.dataset.acao) {
       case "editar-entrada": abrirEdicaoEntrada(e); break;
       case "excluir-entrada": excluirEntrada(e); break;
+      case "abrir-pdf": $("avisoPdf").textContent = ""; abrirPdf(e); break;
       case "novo-material": abrirMaterial(e, null); break;
       case "editar-material": abrirMaterial(e, i); break;
       case "excluir-material": excluirMaterial(e, i); break;
@@ -361,6 +401,134 @@ lista.addEventListener("keydown", ev => {
 });
 busca.addEventListener("input", mostrar);
 $("atualizar").addEventListener("click", carregar);
+
+// ---------- PDF da nota ----------
+const LIMITE_PDF = 4 * 1024 * 1024; // 4 MB
+const miniaturas = new Map();       // chave -> imagem da 1ª página
+const gerando = new Set();
+let urlPdf = null;
+
+const chaveMini = e => `${e.id}:${e.anexo?.dados?.length ?? 0}`;
+
+function dataUrlParaBytes(url) {
+  const bin = atob(url.split(",")[1] ?? "");
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return bytes;
+}
+
+function lerComoDataUrl(arquivo) {
+  return new Promise((ok, falha) => {
+    const r = new FileReader();
+    r.onload = () => ok(r.result);
+    r.onerror = () => falha(new Error("falha ao ler o arquivo"));
+    r.readAsDataURL(arquivo);
+  });
+}
+
+function anexoHtml(e) {
+  if (!e.anexo) {
+    return `<div class="anexo"><h3>Nota em PDF</h3>
+      <label class="envio">Clique para enviar o PDF da nota<input class="sr" type="file" accept="application/pdf" data-envio></label>
+    </div>`;
+  }
+  const mini = miniaturas.get(chaveMini(e));
+  return `<div class="anexo"><h3>Nota em PDF</h3>
+    <button type="button" class="miniatura" data-acao="abrir-pdf" aria-label="Abrir o PDF ${esc(e.anexo.nome)}">
+      <span class="previa">${mini ? `<img src="${mini}" alt="">` : "PDF"}</span>
+      <span class="nome">${esc(e.anexo.nome)}</span>
+    </button>
+  </div>`;
+}
+
+async function garantirMiniatura(e) {
+  const chave = chaveMini(e);
+  if (miniaturas.has(chave) || gerando.has(chave) || !window.pdfjsLib) return;
+  gerando.add(chave);
+  try {
+    const pdf = await pdfjsLib.getDocument({ data: dataUrlParaBytes(e.anexo.dados) }).promise;
+    const pagina = await pdf.getPage(1);
+    const base = pagina.getViewport({ scale: 1 });
+    const vp = pagina.getViewport({ scale: 320 / base.width });
+    const canvas = document.createElement("canvas");
+    canvas.width = vp.width;
+    canvas.height = vp.height;
+    await pagina.render({ canvasContext: canvas.getContext("2d"), viewport: vp }).promise;
+    miniaturas.set(chave, canvas.toDataURL("image/png"));
+
+    const agora = atual();
+    const previa = lista.querySelector(".miniatura .previa");
+    if (previa && agora?.anexo && chaveMini(agora) === chave) {
+      previa.innerHTML = `<img src="${miniaturas.get(chave)}" alt="">`;
+    }
+  } catch (err) {
+    // sem miniatura: o quadro continua mostrando "PDF"
+  } finally {
+    gerando.delete(chave);
+  }
+}
+
+async function anexarPdf(arquivo, saida) {
+  const e = atual();
+  if (!e || !arquivo) return false;
+  if (arquivo.type !== "application/pdf" && !/\.pdf$/i.test(arquivo.name)) {
+    saida.textContent = "Escolha um arquivo PDF.";
+    return false;
+  }
+  if (arquivo.size > LIMITE_PDF) {
+    saida.textContent = "O PDF passa de 4 MB. Escolha um arquivo menor.";
+    return false;
+  }
+  saida.textContent = "Enviando PDF...";
+  try {
+    const dados = (await lerComoDataUrl(arquivo)).replace(/^data:[^;,]*/, "data:application/pdf");
+    const nova = { ...e, anexo: { nome: arquivo.name, tamanho: arquivo.size, dados } };
+    await enviar(`/entradas/${encodeURIComponent(e.id)}`, "PUT", nova);
+    entradas = entradas.map(x => x === e ? nova : x);
+    mostrar();
+    saida.textContent = `PDF "${arquivo.name}" salvo.`;
+    return true;
+  } catch (err) {
+    saida.textContent = `Não foi possível enviar o PDF (${err.message}). Tente de novo.`;
+    return false;
+  }
+}
+
+function abrirPdf(e) {
+  if (!e?.anexo) return;
+  if (urlPdf) URL.revokeObjectURL(urlPdf);
+  urlPdf = URL.createObjectURL(new Blob([dataUrlParaBytes(e.anexo.dados)], { type: "application/pdf" }));
+  $("tituloPdf").textContent = e.anexo.nome;
+  $("quadroPdf").src = urlPdf;
+  if (!$("janelaPdf").open) $("janelaPdf").showModal();
+}
+
+lista.addEventListener("change", ev => {
+  if (ev.target.matches("input[data-envio]")) anexarPdf(ev.target.files[0], $("aviso"));
+});
+
+$("trocarPdf").addEventListener("change", async ev => {
+  const ok = await anexarPdf(ev.target.files[0], $("avisoPdf"));
+  ev.target.value = "";
+  if (ok) abrirPdf(atual());
+});
+
+$("exportarPdf").addEventListener("click", () => {
+  const e = atual();
+  if (!e?.anexo || !urlPdf) return;
+  const a = document.createElement("a");
+  a.href = urlPdf;
+  a.download = e.anexo.nome;
+  document.body.append(a);
+  a.click();
+  a.remove();
+});
+
+$("fecharPdf").addEventListener("click", () => $("janelaPdf").close());
+$("janelaPdf").addEventListener("close", () => {
+  $("quadroPdf").src = "about:blank";
+  if (urlPdf) { URL.revokeObjectURL(urlPdf); urlPdf = null; }
+});
 
 // ---------- Navegação entre páginas ----------
 const statusMat = $("statusMat");
@@ -490,6 +658,7 @@ $("formEntrada").addEventListener("submit", async ev => {
   ev.preventDefault();
   const campos = Object.fromEntries(new FormData(ev.target));
   const confere = campos.confere === "on";
+  campos["total-nota"] = campos["total-nota"] === "" ? null : Number(campos["total-nota"]);
   $("salvarEntrada").disabled = true;
   $("erroEntrada").textContent = "Salvando...";
   try {
