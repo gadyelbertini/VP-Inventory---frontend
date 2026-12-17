@@ -54,7 +54,11 @@
   .campos label.marca { display:flex; align-items:center; gap:8px; }
   dialog .marca input { width:auto; margin:0; }
   [role="alert"] { color:var(--erro); min-height:1.5em; margin:0; }
-  .dados-grid { display:grid; grid-template-columns:1fr minmax(180px, 260px); gap:24px; align-items:start; }
+  .dados-grid { display:grid; grid-template-columns:minmax(260px, auto) 1fr minmax(180px, 260px); gap:24px; align-items:stretch; }
+  .obs { display:flex; flex-direction:column; gap:8px; }
+  .obs label { font-size:.85rem; color:var(--suave); font-weight:600; }
+  .obs textarea { flex:1; min-height:140px; resize:vertical; font:inherit; color:inherit; background:var(--papel); border:1px solid var(--linha); border-radius:6px; padding:8px 12px; }
+  .obs .rodape { display:flex; justify-content:flex-end; align-items:center; gap:10px; }
   .anexo { display:flex; flex-direction:column; gap:8px; }
   .anexo h3 { margin:0; font-size:.85rem; color:var(--suave); font-weight:600; }
   .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
@@ -70,7 +74,7 @@
   .botao:focus-within { outline:2px solid var(--agua); outline-offset:-2px; }
   dialog.pdf { width:min(1000px, 96vw); }
   dialog iframe { width:100%; height:70vh; border:1px solid var(--linha); border-radius:6px; background:#fff; }
-  @media (max-width:700px) { .dados-grid { grid-template-columns:1fr; } }
+  @media (max-width:800px) { .dados-grid { grid-template-columns:1fr; } }
   .nav { display:flex; gap:8px; margin-bottom:16px; }
   .nav button[aria-current="true"] { background:var(--agua); border-color:var(--agua); color:var(--papel); font-weight:600; }
   .acoes { display:flex; justify-content:flex-end; gap:8px; margin-top:12px; }
@@ -234,6 +238,38 @@ async function carregar() {
   }
 }
 
+// ---------- Observação ----------
+const rascunhos = new Map(); // texto digitado e ainda não salvo
+
+function obsHtml(e) {
+  const texto = rascunhos.get(String(e.id)) ?? e.observacao ?? "";
+  return `<div class="obs">
+    <label for="obs">Observação</label>
+    <textarea id="obs" placeholder="Escreva uma observação sobre esta entrega">${texto ? esc(texto) : ""}</textarea>
+    <div class="rodape">
+      <span id="statusObs" role="status"></span>
+      <button type="button" data-acao="salvar-obs">Salvar observação</button>
+    </div>
+  </div>`;
+}
+
+async function salvarObs(e) {
+  const id = String(e.id);
+  const observacao = $("obs").value.trim();
+  $("statusObs").textContent = "Salvando...";
+  let mensagem = "Salvo.";
+  try {
+    // PATCH envia só a observação, sem reenviar o PDF
+    await enviar(`/entradas/${encodeURIComponent(id)}`, "PATCH", { observacao });
+    entradas = entradas.map(x => String(x.id) === id ? { ...x, observacao } : x);
+    rascunhos.delete(id);
+    mostrar();
+  } catch (err) {
+    mensagem = `Não foi possível salvar (${err.message}).`;
+  }
+  if (aberta === id && $("statusObs")) $("statusObs").textContent = mensagem;
+}
+
 function painelDados(e) {
   return `<div class="dados-grid"><div><dl>
       <dt>Número</dt><dd>${esc(e.numero)}</dd>
@@ -247,7 +283,7 @@ function painelDados(e) {
     <div class="linha-acoes">
       <button type="button" data-acao="editar-entrada">Editar entrega</button>
       <button type="button" class="perigo" data-acao="excluir-entrada">Excluir entrega</button>
-    </div></div>${anexoHtml(e)}</div>`;
+    </div></div>${obsHtml(e)}${anexoHtml(e)}</div>`;
 }
 
 function painelMateriais(e) {
@@ -381,6 +417,7 @@ lista.addEventListener("click", ev => {
     if (!e) return;
     const i = botao.dataset.i === undefined ? null : Number(botao.dataset.i);
     switch (botao.dataset.acao) {
+      case "salvar-obs": salvarObs(e); break;
       case "editar-entrada": abrirEdicaoEntrada(e); break;
       case "excluir-entrada": excluirEntrada(e); break;
       case "abrir-pdf": $("avisoPdf").textContent = ""; abrirPdf(e); break;
@@ -398,6 +435,9 @@ lista.addEventListener("keydown", ev => {
     ev.preventDefault();
     alternar(ev.target);
   }
+});
+lista.addEventListener("input", ev => {
+  if (ev.target.id === "obs") rascunhos.set(aberta, ev.target.value);
 });
 busca.addEventListener("input", mostrar);
 $("atualizar").addEventListener("click", carregar);
