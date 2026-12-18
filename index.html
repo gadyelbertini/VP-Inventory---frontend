@@ -6,20 +6,19 @@
 <title>Entradas de estoque | VP Universaliza</title>
 <style>
   :root { --fundo:#eef2f3; --papel:#fff; --texto:#14262e; --suave:#5b6e76; --linha:#d5dee1;
-          --agua:#0b6e8a; --realce:#e3f1f5; --ok:#1d7a4a; --alerta:#9a5b00; --erro:#b3261e; color-scheme:light; }
+          --agua:#0b6e8a; --realce:#e3f1f5; --ok:#1d7a4a; --alerta:#9a5b00; color-scheme:light; }
   @media (prefers-color-scheme: dark) {
     :root { --fundo:#0f1a1f; --papel:#17252c; --texto:#e4eef1; --suave:#9ab0b8; --linha:#2b3d45;
-            --agua:#5cc3de; --realce:#1e343d; --ok:#6fd39c; --alerta:#f0b65a; --erro:#ff8a80; color-scheme:dark; }
+            --agua:#5cc3de; --realce:#1e343d; --ok:#6fd39c; --alerta:#f0b65a; color-scheme:dark; }
   }
   * { box-sizing:border-box; }
   body { margin:0; background:var(--fundo); color:var(--texto); font:15px/1.5 "Segoe UI", system-ui, sans-serif; }
   main { max-width:1100px; margin:0 auto; padding:24px 16px; }
   h1 { margin:0 0 16px; font-size:1.6rem; border-left:6px solid var(--agua); padding-left:12px; }
   .barra { display:flex; gap:8px; margin-bottom:12px; }
-  input, select, button { font:inherit; color:inherit; background:var(--papel); border:1px solid var(--linha); border-radius:6px; padding:8px 12px; }
+  input, button { font:inherit; color:inherit; background:var(--papel); border:1px solid var(--linha); border-radius:6px; padding:8px 12px; }
   input { flex:1; min-width:0; }
   button { cursor:pointer; }
-  button.perigo { color:var(--erro); border-color:var(--erro); }
   :focus-visible { outline:2px solid var(--agua); outline-offset:-2px; }
   .rolagem { overflow-x:auto; background:var(--papel); border:1px solid var(--linha); border-radius:8px; }
   table { width:100%; border-collapse:collapse; }
@@ -31,66 +30,34 @@
   .ok { color:var(--ok); font-weight:600; }
   .pendente { color:var(--alerta); font-weight:600; }
   .detalhe > td { padding:0; }
-  .painel { padding:12px 20px 16px; border-left:6px solid var(--agua); }
-  .abas { display:flex; gap:4px; border-bottom:1px solid var(--linha); margin-bottom:14px; }
-  .abas button { border:0; border-bottom:3px solid transparent; border-radius:6px 6px 0 0; background:none; color:var(--suave); }
-  .abas button[aria-selected="true"] { color:var(--agua); border-bottom-color:var(--agua); font-weight:600; }
-  dl { margin:0 0 16px; display:grid; grid-template-columns:auto 1fr; gap:4px 12px; align-content:start; max-width:520px; }
+  .colunas { display:grid; grid-template-columns:1fr 2fr; gap:24px; padding:16px 20px; border-left:6px solid var(--agua); }
+  dl { margin:0; display:grid; grid-template-columns:auto 1fr; gap:4px 12px; align-content:start; }
   dt { color:var(--suave); }
   dd { margin:0; }
-  .painel th, .painel td { padding:6px 8px; }
+  .colunas th, .colunas td { padding:6px 8px; }
   .num { text-align:right; white-space:nowrap; }
-  .linha-acoes { display:flex; gap:8px; flex-wrap:wrap; }
-  .topo-materiais { display:flex; justify-content:flex-end; margin-bottom:10px; }
   #status { color:var(--suave); }
   dialog { width:min(420px, 92vw); background:var(--papel); color:var(--texto); border:1px solid var(--linha); border-radius:8px; padding:20px; }
   dialog::backdrop { background:rgba(0,0,0,.5); }
   dialog h2 { margin:0 0 12px; font-size:1.2rem; }
-  dialog label { display:block; margin-bottom:10px; }
-  dialog input, dialog select { width:100%; margin-top:4px; }
+  dialog input { width:100%; margin-top:4px; }
   dialog.grande { width:min(760px, 96vw); }
   .campos { display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:10px; margin-bottom:16px; }
-  .campos label { margin-bottom:0; }
   .campos label.marca { display:flex; align-items:center; gap:8px; }
   dialog .marca input { width:auto; margin:0; }
-  [role="alert"] { color:var(--erro); min-height:1.5em; margin:0; }
-  .dados-grid { display:grid; grid-template-columns:minmax(260px, auto) 1fr minmax(180px, 260px); gap:24px; align-items:stretch; }
-  .obs { display:flex; flex-direction:column; gap:8px; }
-  .obs label { font-size:.85rem; color:var(--suave); font-weight:600; }
-  .obs textarea { flex:1; min-height:140px; resize:vertical; font:inherit; color:inherit; background:var(--papel); border:1px solid var(--linha); border-radius:6px; padding:8px 12px; }
-  .obs .rodape { display:flex; justify-content:flex-end; align-items:center; gap:10px; }
-  .anexo { display:flex; flex-direction:column; gap:8px; }
-  .anexo h3 { margin:0; font-size:.85rem; color:var(--suave); font-weight:600; }
-  .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
-  .envio { position:relative; display:flex; align-items:center; justify-content:center; text-align:center; min-height:140px; padding:12px;
-           border:2px dashed var(--linha); border-radius:8px; color:var(--suave); cursor:pointer; }
-  .envio:hover, .envio:focus-within { border-color:var(--agua); color:var(--agua); }
-  .miniatura { display:flex; flex-direction:column; gap:6px; padding:8px; width:100%; text-align:left; }
-  .miniatura .previa { display:flex; align-items:center; justify-content:center; height:180px; background:#fff; color:#555;
-                       border:1px solid var(--linha); border-radius:4px; overflow:hidden; }
-  .miniatura img { max-width:100%; max-height:100%; display:block; }
-  .miniatura .nome { font-size:.85rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .botao { position:relative; display:inline-block; margin:0; background:var(--papel); border:1px solid var(--linha); border-radius:6px; padding:8px 12px; cursor:pointer; }
-  .botao:focus-within { outline:2px solid var(--agua); outline-offset:-2px; }
-  dialog.pdf { width:min(1000px, 96vw); }
-  dialog iframe { width:100%; height:70vh; border:1px solid var(--linha); border-radius:6px; background:#fff; }
-  @media (max-width:800px) { .dados-grid { grid-template-columns:1fr; } }
-  .nav { display:flex; gap:8px; margin-bottom:16px; }
-  .nav button[aria-current="true"] { background:var(--agua); border-color:var(--agua); color:var(--papel); font-weight:600; }
+  dialog td input { width:100px; margin:0; }
+  .lista-itens { max-height:45vh; overflow:auto; margin-top:10px; }
   .acoes { display:flex; justify-content:flex-end; gap:8px; margin-top:12px; }
+  @media (max-width:700px) { .colunas { grid-template-columns:1fr; } }
 </style>
 </head>
 <body>
 <main>
-  <h1>Estoque</h1>
-  <nav class="nav" aria-label="Páginas">
-    <button type="button" id="navEntregas" aria-current="true">Entregas</button>
-    <button type="button" id="navMateriais" aria-current="false">Materiais</button>
-  </nav>
-  <section id="paginaEntregas">
+  <h1>Entradas de estoque</h1>
   <div class="barra">
     <input id="busca" type="search" placeholder="Buscar por número, fornecedor, local ou material" aria-label="Buscar entradas">
     <button id="atualizar">Atualizar</button>
+    <button id="novo">Cadastrar item</button>
     <button id="novaEntrada">Adicionar entrada</button>
   </div>
   <p id="status" role="status"></p>
@@ -100,42 +67,23 @@
       <tbody id="lista"></tbody>
     </table>
   </div>
-  </section>
-
-  <section id="paginaMateriais" hidden>
-    <div class="barra">
-      <input id="buscaMat" type="search" placeholder="Buscar por ID ou nome" aria-label="Buscar materiais">
-      <button id="atualizarMat">Atualizar</button>
-      <button id="novoMaterial">Cadastrar material</button>
-    </div>
-    <p id="statusMat" role="status"></p>
-    <div class="rolagem">
-      <table>
-        <thead><tr><th>ID</th><th>Material</th><th class="num">Usado em (entregas)</th><th></th></tr></thead>
-        <tbody id="listaMat"></tbody>
-      </table>
-    </div>
-  </section>
-
   <p id="aviso" role="status"></p>
 </main>
 
-<!-- Cadastro de item no catálogo -->
 <dialog id="janela">
-  <h2 id="tituloMaterialCat">Cadastrar material</h2>
+  <h2>Cadastrar item</h2>
   <form id="form">
-    <label>Nome do material<input id="nome" required></label>
+    <label>Nome do item<input id="nome" required></label>
     <p id="erro" role="alert"></p>
     <div class="acoes">
       <button type="button" id="cancelar">Cancelar</button>
-      <button id="salvar">Salvar material</button>
+      <button id="salvar">Salvar item</button>
     </div>
   </form>
 </dialog>
 
-<!-- Adicionar / editar entrada (somente dados da entrega) -->
 <dialog id="janelaEntrada" class="grande">
-  <h2 id="tituloEntrada">Adicionar entrada</h2>
+  <h2>Adicionar entrada</h2>
   <form id="formEntrada">
     <div class="campos">
       <label>Número<input name="numero" required></label>
@@ -144,8 +92,14 @@
       <label>Remetente<input name="Remetente" required></label>
       <label>Local de entrada<input name="local-entrada" required></label>
       <label>Local de destino<input name="local-destino" required></label>
-      <label>Total da nota (R$)<input name="total-nota" type="number" min="0" step="0.01"></label>
       <label class="marca"><input name="confere" type="checkbox">Entrada conferida</label>
+    </div>
+    <button type="button" id="abrirItens">Adicionar item</button>
+    <div class="rolagem lista-itens">
+      <table>
+        <thead><tr><th>Material</th><th class="num">Quantidade</th><th class="num">Valor</th><th></th></tr></thead>
+        <tbody id="selecionados"></tbody>
+      </table>
     </div>
     <p id="erroEntrada" role="alert"></p>
     <div class="acoes">
@@ -155,48 +109,28 @@
   </form>
 </dialog>
 
-<!-- Consulta do PDF da nota -->
-<dialog id="janelaPdf" class="grande pdf">
-  <h2 id="tituloPdf">PDF da nota</h2>
-  <iframe id="quadroPdf" title="Visualização do PDF"></iframe>
-  <p id="avisoPdf" role="alert"></p>
-  <div class="acoes">
-    <label class="botao">Substituir PDF<input id="trocarPdf" class="sr" type="file" accept="application/pdf"></label>
-    <button type="button" id="exportarPdf">Exportar</button>
-    <button type="button" id="fecharPdf">Fechar</button>
+<dialog id="janelaItens" class="grande">
+  <h2>Escolher materiais</h2>
+  <input id="buscaItem" type="search" placeholder="Buscar por nome ou ID" aria-label="Buscar material">
+  <div class="rolagem lista-itens">
+    <table>
+      <thead><tr><th>ID</th><th>Material</th><th>Quantidade</th><th>Valor (R$)</th><th></th></tr></thead>
+      <tbody id="catalogo"></tbody>
+    </table>
   </div>
+  <p id="avisoItem" role="status"></p>
+  <div class="acoes"><button type="button" id="fecharItens">Concluir</button></div>
 </dialog>
 
-<!-- Adicionar / editar material de uma entrada -->
-<dialog id="janelaMaterial">
-  <h2 id="tituloMaterial">Adicionar material</h2>
-  <form id="formMaterial">
-    <label>Material<select id="matId" required></select></label>
-    <label>Quantidade<input id="matQtd" type="number" min="0.01" step="any" required></label>
-    <label>Valor unitário (R$)<input id="matValor" type="number" min="0" step="0.01"></label>
-    <p id="erroMaterial" role="alert"></p>
-    <div class="acoes">
-      <button type="button" id="cancelarMaterial">Cancelar</button>
-      <button id="salvarMaterial">Salvar material</button>
-    </div>
-  </form>
-</dialog>
-
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script>
 const API = "https://vp-inventory-backend.onrender.com";
-if (window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
-const $ = id => document.getElementById(id);
-const lista = $("lista");
-const busca = $("busca");
-const status = $("status");
+const lista = document.getElementById("lista");
+const busca = document.getElementById("busca");
+const status = document.getElementById("status");
 
 let entradas = [];
 let nomes = new Map();
-let aberta = null;          // id da entrada expandida
-let aba = "dados";          // "dados" ou "materiais"
-let editandoEntrada = null; // id da entrada em edição (null = nova)
-let editandoMaterial = null; // índice do material em edição (null = novo)
+let aberta = null;
 
 // Protege contra HTML digitado nos dados
 const esc = v => String(v ?? "-").replace(/[&<>"']/g,
@@ -205,10 +139,6 @@ const esc = v => String(v ?? "-").replace(/[&<>"']/g,
 const data = v => v ? v.split("-").reverse().join("/") : "-";
 const dinheiro = v => v == null ? "-" : Number(v).toLocaleString("pt-BR", { style:"currency", currency:"BRL" });
 const nomeMaterial = id => nomes.get(String(id)) ?? `Material ${id} não cadastrado`;
-const atual = () => entradas.find(e => String(e.id) === aberta);
-const cents = v => Math.round(v * 100) / 100;
-const totalItem = i => i.valor == null ? null : cents(Number(i.quantidade) * Number(i.valor));
-const totalMateriais = e => cents((e.materiais ?? []).reduce((soma, i) => soma + (totalItem(i) ?? 0), 0));
 
 async function buscarJson(caminho) {
   const res = await fetch(API + caminho);
@@ -216,100 +146,35 @@ async function buscarJson(caminho) {
   return res.json();
 }
 
-async function enviar(caminho, metodo, corpo) {
-  const res = await fetch(API + caminho, {
-    method: metodo,
-    headers: { "Content-Type": "application/json" },
-    body: corpo === undefined ? undefined : JSON.stringify(corpo)
-  });
-  if (!res.ok) throw new Error(`erro ${res.status}`);
-}
-
 async function carregar() {
-  status.textContent = statusMat.textContent = "Carregando... o primeiro acesso pode levar cerca de um minuto.";
+  status.textContent = "Carregando... o primeiro acesso pode levar cerca de um minuto.";
   try {
-    const [e, m] = await Promise.all([buscarJson("/entradas"), buscarJson("/materiais")]);
+    const [e, m] = await Promise.all([buscarJson("/resumo-entradas"), buscarJson("/materiais")]);
     entradas = e;
     nomes = new Map(m.map(x => [String(x.id), x.material]));
     mostrar();
-    mostrarMateriais();
   } catch (err) {
-    status.textContent = statusMat.textContent = `Não foi possível carregar (${err.message}). Clique em Atualizar.`;
+    status.textContent = `Não foi possível carregar (${err.message}). Clique em Atualizar.`;
   }
 }
 
-// ---------- Observação ----------
-const rascunhos = new Map(); // texto digitado e ainda não salvo
+function detalhe(e) {
+  const itens = (e.materiais ?? []).map(i => `
+    <tr><td>${esc(nomeMaterial(i.id))}</td><td class="num">${esc(i.quantidade)}</td><td class="num">${dinheiro(i.valor)}</td></tr>`).join("");
 
-function obsHtml(e) {
-  const texto = rascunhos.get(String(e.id)) ?? e.observacao ?? "";
-  return `<div class="obs">
-    <label for="obs">Observação</label>
-    <textarea id="obs" placeholder="Escreva uma observação sobre esta entrega">${texto ? esc(texto) : ""}</textarea>
-    <div class="rodape">
-      <span id="statusObs" role="status"></span>
-      <button type="button" data-acao="salvar-obs">Salvar observação</button>
-    </div>
-  </div>`;
-}
-
-async function salvarObs(e) {
-  const id = String(e.id);
-  const observacao = $("obs").value.trim();
-  $("statusObs").textContent = "Salvando...";
-  let mensagem = "Salvo.";
-  try {
-    // PATCH envia só a observação, sem reenviar o PDF
-    await enviar(`/entradas/${encodeURIComponent(id)}`, "PATCH", { observacao });
-    entradas = entradas.map(x => String(x.id) === id ? { ...x, observacao } : x);
-    rascunhos.delete(id);
-    mostrar();
-  } catch (err) {
-    mensagem = `Não foi possível salvar (${err.message}).`;
-  }
-  if (aberta === id && $("statusObs")) $("statusObs").textContent = mensagem;
-}
-
-function painelDados(e) {
-  return `<div class="dados-grid"><div><dl>
+  return `<tr class="detalhe"><td colspan="6"><div class="colunas">
+    <dl>
       <dt>Número</dt><dd>${esc(e.numero)}</dd>
       <dt>Data</dt><dd>${esc(data(e["data-entrada"]))}</dd>
       <dt>Fornecedor</dt><dd>${esc(e.fornecedor)}</dd>
       <dt>Remetente</dt><dd>${esc(e.Remetente)}</dd>
       <dt>Entrada</dt><dd>${esc(e["local-entrada"])}</dd>
       <dt>Destino</dt><dd>${esc(e["local-destino"])}</dd>
-      <dt>Total da nota</dt><dd><strong>${dinheiro(e["total-nota"])}</strong></dd>
     </dl>
-    <div class="linha-acoes">
-      <button type="button" data-acao="editar-entrada">Editar entrega</button>
-      <button type="button" class="perigo" data-acao="excluir-entrada">Excluir entrega</button>
-    </div></div>${obsHtml(e)}${anexoHtml(e)}</div>`;
-}
-
-function painelMateriais(e) {
-  const itens = (e.materiais ?? []).map((i, n) => `
-    <tr><td>${esc(nomeMaterial(i.id))}</td><td class="num">${esc(i.quantidade)}</td><td class="num">${dinheiro(i.valor)}</td><td class="num">${dinheiro(totalItem(i))}</td>
-    <td class="num"><div class="linha-acoes" style="justify-content:flex-end">
-      <button type="button" data-acao="editar-material" data-i="${n}">Editar</button>
-      <button type="button" class="perigo" data-acao="excluir-material" data-i="${n}">Excluir</button>
-    </div></td></tr>`).join("");
-
-  return `<div class="topo-materiais"><button type="button" data-acao="novo-material">Adicionar material</button></div>
-    <div class="rolagem"><table>
-      <thead><tr><th>Material</th><th class="num">Quantidade</th><th class="num">Valor unitário</th><th class="num">Valor total</th><th></th></tr></thead>
-      <tbody>${itens || '<tr><td colspan="5">Nenhum material nesta entrada.</td></tr>'}</tbody>
-      ${itens ? `<tfoot><tr><th colspan="3" style="text-align:right">Total dos materiais</th><td class="num"><strong>${dinheiro(totalMateriais(e))}</strong></td><td></td></tr></tfoot>` : ""}
-    </table></div>`;
-}
-
-function detalhe(e) {
-  const qtd = (e.materiais ?? []).length;
-  return `<tr class="detalhe"><td colspan="6"><div class="painel">
-    <div class="abas" role="tablist">
-      <button type="button" role="tab" data-aba="dados" aria-selected="${aba === "dados"}">Dados da entrega</button>
-      <button type="button" role="tab" data-aba="materiais" aria-selected="${aba === "materiais"}">Materiais (${qtd})</button>
-    </div>
-    ${aba === "dados" ? painelDados(e) : painelMateriais(e)}
+    <table>
+      <thead><tr><th>Material</th><th class="num">Quantidade</th><th class="num">Valor</th></tr></thead>
+      <tbody>${itens || '<tr><td colspan="3">Nenhum material nesta entrada.</td></tr>'}</tbody>
+    </table>
   </div></td></tr>`;
 }
 
@@ -331,102 +196,16 @@ function mostrar() {
   }).join("");
 
   status.textContent = filtradas.length ? `${filtradas.length} entrada(s)` : "Nenhuma entrada encontrada.";
-  const aberto = atual();
-  if (aberto?.anexo && aba === "dados") garantirMiniatura(aberto);
 }
 
 function alternar(linha) {
   const id = linha.dataset.id;
   aberta = aberta === id ? null : id;
-  aba = "dados";
   mostrar();
   lista.querySelector(`tr[data-id="${CSS.escape(id)}"]`)?.focus();
 }
 
-// ---------- Ações dentro do detalhe ----------
-async function salvarMateriais(e, materiais) {
-  const nova = { ...e, materiais };
-  await enviar(`/entradas/${encodeURIComponent(e.id)}`, "PUT", nova);
-  entradas = entradas.map(x => x === e ? nova : x);
-  mostrar();
-}
-
-function abrirEdicaoEntrada(e) {
-  editandoEntrada = e.id;
-  $("formEntrada").reset();
-  for (const campo of ["numero", "data-entrada", "fornecedor", "Remetente", "local-entrada", "local-destino", "total-nota"]) {
-    $("formEntrada").elements[campo].value = e[campo] ?? "";
-  }
-  $("formEntrada").elements.confere.checked = !!e.confere;
-  $("tituloEntrada").textContent = "Editar entrega";
-  $("erroEntrada").textContent = "";
-  $("janelaEntrada").showModal();
-}
-
-async function excluirEntrada(e) {
-  if (!confirm(`Excluir a entrega ${e.numero}? Essa ação não pode ser desfeita.`)) return;
-  try {
-    await enviar(`/entradas/${encodeURIComponent(e.id)}`, "DELETE");
-    entradas = entradas.filter(x => x !== e);
-    aberta = null;
-    mostrar();
-    $("aviso").textContent = `Entrega ${e.numero} excluída.`;
-  } catch (err) {
-    $("aviso").textContent = `Não foi possível excluir (${err.message}). Tente de novo.`;
-  }
-}
-
-function abrirMaterial(e, indice) {
-  editandoMaterial = indice;
-  const item = indice === null ? null : e.materiais[indice];
-  const opcoes = new Map(nomes);
-  if (item && !opcoes.has(String(item.id))) opcoes.set(String(item.id), nomeMaterial(item.id));
-
-  $("matId").innerHTML = [...opcoes].map(([id, nome]) =>
-    `<option value="${esc(id)}">${esc(id)} - ${esc(nome)}</option>`).join("");
-  $("matId").value = item ? String(item.id) : "";
-  $("matQtd").value = item?.quantidade ?? "";
-  $("matValor").value = item?.valor ?? "";
-  $("tituloMaterial").textContent = item ? "Editar material" : "Adicionar material";
-  $("erroMaterial").textContent = "";
-  $("janelaMaterial").showModal();
-}
-
-async function excluirMaterial(e, indice) {
-  const nome = nomeMaterial(e.materiais[indice].id);
-  if (!confirm(`Remover "${nome}" desta entrega?`)) return;
-  try {
-    await salvarMateriais(e, e.materiais.filter((_, n) => n !== indice));
-    $("aviso").textContent = `Material "${nome}" removido.`;
-  } catch (err) {
-    $("aviso").textContent = `Não foi possível excluir (${err.message}). Tente de novo.`;
-  }
-}
-
 lista.addEventListener("click", ev => {
-  const aTab = ev.target.closest("[data-aba]");
-  if (aTab) {
-    aba = aTab.dataset.aba;
-    mostrar();
-    lista.querySelector(`[data-aba="${aba}"]`)?.focus();
-    return;
-  }
-  const botao = ev.target.closest("[data-acao]");
-  if (botao) {
-    const e = atual();
-    if (!e) return;
-    const i = botao.dataset.i === undefined ? null : Number(botao.dataset.i);
-    switch (botao.dataset.acao) {
-      case "salvar-obs": salvarObs(e); break;
-      case "editar-entrada": abrirEdicaoEntrada(e); break;
-      case "excluir-entrada": excluirEntrada(e); break;
-      case "abrir-pdf": $("avisoPdf").textContent = ""; abrirPdf(e); break;
-      case "novo-material": abrirMaterial(e, null); break;
-      case "editar-material": abrirMaterial(e, i); break;
-      case "excluir-material": excluirMaterial(e, i); break;
-    }
-    return;
-  }
   const linha = ev.target.closest("tr.entrada");
   if (linha) alternar(linha);
 });
@@ -436,224 +215,44 @@ lista.addEventListener("keydown", ev => {
     alternar(ev.target);
   }
 });
-lista.addEventListener("input", ev => {
-  if (ev.target.id === "obs") rascunhos.set(aberta, ev.target.value);
-});
 busca.addEventListener("input", mostrar);
-$("atualizar").addEventListener("click", carregar);
+document.getElementById("atualizar").addEventListener("click", carregar);
 
-// ---------- PDF da nota ----------
-const LIMITE_PDF = 4 * 1024 * 1024; // 4 MB
-const miniaturas = new Map();       // chave -> imagem da 1ª página
-const gerando = new Set();
-let urlPdf = null;
+const janela = document.getElementById("janela");
+const form = document.getElementById("form");
+const campoNome = document.getElementById("nome");
+const erro = document.getElementById("erro");
+const salvar = document.getElementById("salvar");
 
-const chaveMini = e => `${e.id}:${e.anexo?.dados?.length ?? 0}`;
-
-function dataUrlParaBytes(url) {
-  const bin = atob(url.split(",")[1] ?? "");
-  const bytes = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  return bytes;
-}
-
-function lerComoDataUrl(arquivo) {
-  return new Promise((ok, falha) => {
-    const r = new FileReader();
-    r.onload = () => ok(r.result);
-    r.onerror = () => falha(new Error("falha ao ler o arquivo"));
-    r.readAsDataURL(arquivo);
-  });
-}
-
-function anexoHtml(e) {
-  if (!e.anexo) {
-    return `<div class="anexo"><h3>Nota em PDF</h3>
-      <label class="envio">Clique para enviar o PDF da nota<input class="sr" type="file" accept="application/pdf" data-envio></label>
-    </div>`;
-  }
-  const mini = miniaturas.get(chaveMini(e));
-  return `<div class="anexo"><h3>Nota em PDF</h3>
-    <button type="button" class="miniatura" data-acao="abrir-pdf" aria-label="Abrir o PDF ${esc(e.anexo.nome)}">
-      <span class="previa">${mini ? `<img src="${mini}" alt="">` : "PDF"}</span>
-      <span class="nome">${esc(e.anexo.nome)}</span>
-    </button>
-  </div>`;
-}
-
-async function garantirMiniatura(e) {
-  const chave = chaveMini(e);
-  if (miniaturas.has(chave) || gerando.has(chave) || !window.pdfjsLib) return;
-  gerando.add(chave);
-  try {
-    const pdf = await pdfjsLib.getDocument({ data: dataUrlParaBytes(e.anexo.dados) }).promise;
-    const pagina = await pdf.getPage(1);
-    const base = pagina.getViewport({ scale: 1 });
-    const vp = pagina.getViewport({ scale: 320 / base.width });
-    const canvas = document.createElement("canvas");
-    canvas.width = vp.width;
-    canvas.height = vp.height;
-    await pagina.render({ canvasContext: canvas.getContext("2d"), viewport: vp }).promise;
-    miniaturas.set(chave, canvas.toDataURL("image/png"));
-
-    const agora = atual();
-    const previa = lista.querySelector(".miniatura .previa");
-    if (previa && agora?.anexo && chaveMini(agora) === chave) {
-      previa.innerHTML = `<img src="${miniaturas.get(chave)}" alt="">`;
-    }
-  } catch (err) {
-    // sem miniatura: o quadro continua mostrando "PDF"
-  } finally {
-    gerando.delete(chave);
-  }
-}
-
-async function anexarPdf(arquivo, saida) {
-  const e = atual();
-  if (!e || !arquivo) return false;
-  if (arquivo.type !== "application/pdf" && !/\.pdf$/i.test(arquivo.name)) {
-    saida.textContent = "Escolha um arquivo PDF.";
-    return false;
-  }
-  if (arquivo.size > LIMITE_PDF) {
-    saida.textContent = "O PDF passa de 4 MB. Escolha um arquivo menor.";
-    return false;
-  }
-  saida.textContent = "Enviando PDF...";
-  try {
-    const dados = (await lerComoDataUrl(arquivo)).replace(/^data:[^;,]*/, "data:application/pdf");
-    const nova = { ...e, anexo: { nome: arquivo.name, tamanho: arquivo.size, dados } };
-    await enviar(`/entradas/${encodeURIComponent(e.id)}`, "PUT", nova);
-    entradas = entradas.map(x => x === e ? nova : x);
-    mostrar();
-    saida.textContent = `PDF "${arquivo.name}" salvo.`;
-    return true;
-  } catch (err) {
-    saida.textContent = `Não foi possível enviar o PDF (${err.message}). Tente de novo.`;
-    return false;
-  }
-}
-
-function abrirPdf(e) {
-  if (!e?.anexo) return;
-  if (urlPdf) URL.revokeObjectURL(urlPdf);
-  urlPdf = URL.createObjectURL(new Blob([dataUrlParaBytes(e.anexo.dados)], { type: "application/pdf" }));
-  $("tituloPdf").textContent = e.anexo.nome;
-  $("quadroPdf").src = urlPdf;
-  if (!$("janelaPdf").open) $("janelaPdf").showModal();
-}
-
-lista.addEventListener("change", ev => {
-  if (ev.target.matches("input[data-envio]")) anexarPdf(ev.target.files[0], $("aviso"));
-});
-
-$("trocarPdf").addEventListener("change", async ev => {
-  const ok = await anexarPdf(ev.target.files[0], $("avisoPdf"));
-  ev.target.value = "";
-  if (ok) abrirPdf(atual());
-});
-
-$("exportarPdf").addEventListener("click", () => {
-  const e = atual();
-  if (!e?.anexo || !urlPdf) return;
-  const a = document.createElement("a");
-  a.href = urlPdf;
-  a.download = e.anexo.nome;
-  document.body.append(a);
-  a.click();
-  a.remove();
-});
-
-$("fecharPdf").addEventListener("click", () => $("janelaPdf").close());
-$("janelaPdf").addEventListener("close", () => {
-  $("quadroPdf").src = "about:blank";
-  if (urlPdf) { URL.revokeObjectURL(urlPdf); urlPdf = null; }
-});
-
-// ---------- Navegação entre páginas ----------
-const statusMat = $("statusMat");
-const listaMat = $("listaMat");
-const buscaMat = $("buscaMat");
-
-function irPara(pagina) {
-  $("paginaEntregas").hidden = pagina !== "entregas";
-  $("paginaMateriais").hidden = pagina !== "materiais";
-  $("navEntregas").setAttribute("aria-current", String(pagina === "entregas"));
-  $("navMateriais").setAttribute("aria-current", String(pagina === "materiais"));
-  $("aviso").textContent = "";
-  if (pagina === "materiais") mostrarMateriais();
-}
-$("navEntregas").addEventListener("click", () => irPara("entregas"));
-$("navMateriais").addEventListener("click", () => irPara("materiais"));
-
-// ---------- Página de materiais (CRUD) ----------
-const uso = id => entradas.filter(e => (e.materiais ?? []).some(i => String(i.id) === String(id))).length;
-
-function mostrarMateriais() {
-  const termo = buscaMat.value.trim().toLowerCase();
-  const itens = [...nomes]
-    .filter(([id, nome]) => `${id} ${nome}`.toLowerCase().includes(termo))
-    .sort((x, y) => Number(x[0]) - Number(y[0]));
-
-  listaMat.innerHTML = itens.map(([id, nome]) => `<tr data-id="${esc(id)}">
-    <td>${esc(id)}</td><td>${esc(nome)}</td><td class="num">${uso(id)}</td>
-    <td class="num"><div class="linha-acoes" style="justify-content:flex-end">
-      <button type="button" data-acao="editar">Editar</button>
-      <button type="button" class="perigo" data-acao="excluir">Excluir</button>
-    </div></td></tr>`).join("");
-
-  statusMat.textContent = itens.length ? `${itens.length} material(is)` : "Nenhum material encontrado.";
-}
-
-const janela = $("janela");
-const form = $("form");
-const campoNome = $("nome");
-const erro = $("erro");
-const salvar = $("salvar");
-let editandoCat = null; // id do material em edição (null = novo)
-
-function abrirCat(id) {
-  editandoCat = id;
+document.getElementById("novo").addEventListener("click", () => {
   form.reset();
-  campoNome.value = id === null ? "" : nomes.get(String(id));
-  $("tituloMaterialCat").textContent = id === null ? "Cadastrar material" : "Editar material";
   erro.textContent = "";
   janela.showModal();
-}
-
-$("novoMaterial").addEventListener("click", () => abrirCat(null));
-$("cancelar").addEventListener("click", () => janela.close());
-$("atualizarMat").addEventListener("click", carregar);
-buscaMat.addEventListener("input", mostrarMateriais);
+});
+document.getElementById("cancelar").addEventListener("click", () => janela.close());
 
 form.addEventListener("submit", async ev => {
   ev.preventDefault();
   const material = campoNome.value.trim();
-  if (!material) { erro.textContent = "Digite o nome do material."; return; }
-
-  const duplicado = [...nomes].some(([id, nome]) =>
-    nome.toLowerCase() === material.toLowerCase() && String(id) !== String(editandoCat));
-  if (duplicado) { erro.textContent = "Já existe um material com esse nome."; return; }
+  if (!material) { erro.textContent = "Digite o nome do item."; return; }
 
   salvar.disabled = true;
   erro.textContent = "Salvando...";
   try {
-    if (editandoCat === null) {
-      // Busca a lista atual para continuar a sequência de IDs
-      const atuais = await buscarJson("/materiais");
-      const id = Math.max(0, ...atuais.map(x => Number(x.id) || 0)) + 1;
-      await enviar("/materiais", "POST", { id, material });
-      nomes.set(String(id), material);
-      $("aviso").textContent = `Material "${material}" adicionado com o ID ${id}.`;
-    } else {
-      const id = Number(editandoCat) || editandoCat;
-      await enviar(`/materiais/${encodeURIComponent(editandoCat)}`, "PUT", { id, material });
-      nomes.set(String(editandoCat), material);
-      $("aviso").textContent = `Material ${editandoCat} atualizado para "${material}".`;
-    }
+    // Busca a lista atual para continuar a sequência de IDs
+    const atuais = await buscarJson("/materiais");
+    const id = Math.max(0, ...atuais.map(x => Number(x.id) || 0)) + 1;
+
+    const res = await fetch(API + "/materiais", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, material })
+    });
+    if (!res.ok) throw new Error(`erro ${res.status}`);
+
+    nomes.set(String(id), material);
     janela.close();
-    mostrarMateriais();
-    mostrar();
+    document.getElementById("aviso").textContent = `Item "${material}" adicionado com o ID ${id}.`;
   } catch (err) {
     erro.textContent = `Não foi possível salvar (${err.message}). Tente de novo.`;
   } finally {
@@ -661,108 +260,105 @@ form.addEventListener("submit", async ev => {
   }
 });
 
-listaMat.addEventListener("click", async ev => {
-  const botao = ev.target.closest("[data-acao]");
-  if (!botao) return;
-  const id = botao.closest("tr").dataset.id;
-  if (botao.dataset.acao === "editar") { abrirCat(id); return; }
+const $ = id => document.getElementById(id);
+let itensEntrada = [];
 
-  const nome = nomes.get(id);
-  const n = uso(id);
-  if (n) {
-    $("aviso").textContent = `"${nome}" está em ${n} entrega(s). Remova-o delas antes de excluir.`;
-    return;
-  }
-  if (!confirm(`Excluir o material "${nome}"? Essa ação não pode ser desfeita.`)) return;
-  try {
-    await enviar(`/materiais/${encodeURIComponent(id)}`, "DELETE");
-    nomes.delete(id);
-    mostrarMateriais();
-    $("aviso").textContent = `Material "${nome}" excluído.`;
-  } catch (err) {
-    $("aviso").textContent = `Não foi possível excluir (${err.message}). Tente de novo.`;
-  }
-});
+function mostrarSelecionados() {
+  $("selecionados").innerHTML = itensEntrada.map((i, n) => `<tr>
+    <td>${esc(nomeMaterial(i.id))}</td><td class="num">${esc(i.quantidade)}</td><td class="num">${dinheiro(i.valor)}</td>
+    <td class="num"><button type="button" data-remover="${n}">Remover</button></td></tr>`).join("")
+    || '<tr><td colspan="4">Nenhum item. Clique em Adicionar item.</td></tr>';
+}
 
-// ---------- Adicionar / editar entrada ----------
-$("novaEntrada").addEventListener("click", () => {
-  editandoEntrada = null;
+function mostrarCatalogo() {
+  const termo = $("buscaItem").value.trim().toLowerCase();
+  $("catalogo").innerHTML = [...nomes]
+    .filter(([id, nome]) => `${id} ${nome}`.toLowerCase().includes(termo))
+    .map(([id, nome]) => `<tr data-id="${esc(id)}">
+      <td>${esc(id)}</td><td>${esc(nome)}</td>
+      <td><input class="qtd" type="number" min="0.01" step="any" aria-label="Quantidade"></td>
+      <td><input class="valor" type="number" min="0" step="0.01" aria-label="Valor"></td>
+      <td><button type="button">Adicionar</button></td></tr>`).join("")
+    || '<tr><td colspan="5">Nenhum material encontrado.</td></tr>';
+}
+
+function limparEntrada() {
   $("formEntrada").reset();
-  $("tituloEntrada").textContent = "Adicionar entrada";
   $("erroEntrada").textContent = "";
+  itensEntrada = [];
+  mostrarSelecionados();
+}
+
+$("novaEntrada").addEventListener("click", () => {
+  mostrarSelecionados();
   $("janelaEntrada").showModal();
 });
-$("cancelarEntrada").addEventListener("click", () => $("janelaEntrada").close());
+$("cancelarEntrada").addEventListener("click", () => { limparEntrada(); $("janelaEntrada").close(); });
 
-$("formEntrada").addEventListener("submit", async ev => {
-  ev.preventDefault();
-  const campos = Object.fromEntries(new FormData(ev.target));
-  const confere = campos.confere === "on";
-  campos["total-nota"] = campos["total-nota"] === "" ? null : Number(campos["total-nota"]);
-  $("salvarEntrada").disabled = true;
-  $("erroEntrada").textContent = "Salvando...";
-  try {
-    if (editandoEntrada !== null) {
-      const existente = entradas.find(x => x.id === editandoEntrada);
-      const nova = { ...existente, ...campos, confere };
-      await enviar(`/entradas/${encodeURIComponent(editandoEntrada)}`, "PUT", nova);
-      entradas = entradas.map(x => x === existente ? nova : x);
-      mostrar();
-      $("aviso").textContent = `Entrega ${nova.numero} atualizada.`;
-    } else {
-      const atuais = await buscarJson("/entradas");
-      const id = Math.max(0, ...atuais.map(x => Number(x.id) || 0)) + 1;
-      const entrada = { id, ...campos, confere, materiais: [] };
-      await enviar("/entradas", "POST", entrada);
-      $("aviso").textContent = `Entrada ${entrada.numero} salva. Abra-a e use a aba Materiais para adicionar itens.`;
-      await carregar();
-    }
-    $("janelaEntrada").close();
-  } catch (err) {
-    $("erroEntrada").textContent = `Não foi possível salvar (${err.message}). Tente de novo.`;
-  } finally {
-    $("salvarEntrada").disabled = false;
-  }
+$("abrirItens").addEventListener("click", () => {
+  $("buscaItem").value = "";
+  $("avisoItem").textContent = "";
+  mostrarCatalogo();
+  $("janelaItens").showModal();
 });
+$("fecharItens").addEventListener("click", () => $("janelaItens").close());
+$("buscaItem").addEventListener("input", mostrarCatalogo);
 
-// ---------- Adicionar / editar material ----------
-$("cancelarMaterial").addEventListener("click", () => $("janelaMaterial").close());
+$("catalogo").addEventListener("click", ev => {
+  if (!ev.target.matches("button")) return;
+  const linha = ev.target.closest("tr");
+  const id = Number(linha.dataset.id);
+  const quantidade = Number(linha.querySelector(".qtd").value);
+  const valor = linha.querySelector(".valor").value;
 
-$("formMaterial").addEventListener("submit", async ev => {
-  ev.preventDefault();
-  const e = atual();
-  if (!e) return;
-
-  const id = Number($("matId").value);
-  const quantidade = Number($("matQtd").value);
-  const valor = $("matValor").value;
-  if (!id) { $("erroMaterial").textContent = "Escolha um material."; return; }
-  if (!(quantidade > 0)) { $("erroMaterial").textContent = "Informe uma quantidade maior que zero."; return; }
+  if (!(quantidade > 0)) { $("avisoItem").textContent = "Informe uma quantidade maior que zero."; return; }
 
   const item = { id, quantidade };
   if (valor !== "") item.valor = Number(valor);
 
-  const itens = [...(e.materiais ?? [])];
-  const repetido = itens.findIndex((x, n) => Number(x.id) === id && n !== editandoMaterial);
+  // Se o material já está na entrada, substitui os dados
+  const posicao = itensEntrada.findIndex(i => i.id === id);
+  if (posicao >= 0) itensEntrada[posicao] = item;
+  else itensEntrada.push(item);
 
-  if (editandoMaterial === null) {
-    // Se o material já está na entrada, substitui os dados
-    if (repetido >= 0) itens[repetido] = item; else itens.push(item);
-  } else {
-    if (repetido >= 0) { $("erroMaterial").textContent = "Esse material já está nesta entrega."; return; }
-    itens[editandoMaterial] = item;
-  }
+  mostrarSelecionados();
+  $("avisoItem").textContent = `${nomeMaterial(id)}: ${posicao >= 0 ? "atualizado" : "adicionado"}.`;
+});
 
-  $("salvarMaterial").disabled = true;
-  $("erroMaterial").textContent = "Salvando...";
+$("selecionados").addEventListener("click", ev => {
+  const n = ev.target.dataset.remover;
+  if (n === undefined) return;
+  itensEntrada.splice(Number(n), 1);
+  mostrarSelecionados();
+});
+
+$("formEntrada").addEventListener("submit", async ev => {
+  ev.preventDefault();
+  if (!itensEntrada.length) { $("erroEntrada").textContent = "Adicione pelo menos um item."; return; }
+
+  const campos = Object.fromEntries(new FormData(ev.target));
+  $("salvarEntrada").disabled = true;
+  $("erroEntrada").textContent = "Salvando...";
   try {
-    await salvarMateriais(e, itens);
-    $("janelaMaterial").close();
-    $("aviso").textContent = `Material "${nomeMaterial(id)}" salvo.`;
+    const atuais = await buscarJson("/resumo-entradas");
+    const id = Math.max(0, ...atuais.map(x => Number(x.id) || 0)) + 1;
+    const entrada = { id, ...campos, confere: campos.confere === "on", materiais: itensEntrada };
+
+    const res = await fetch(API + "/entradas", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(entrada)
+    });
+    if (!res.ok) throw new Error(`erro ${res.status}`);
+
+    limparEntrada();
+    $("janelaEntrada").close();
+    $("aviso").textContent = `Entrada ${entrada.numero} salva.`;
+    await carregar();
   } catch (err) {
-    $("erroMaterial").textContent = `Não foi possível salvar (${err.message}). Tente de novo.`;
+    $("erroEntrada").textContent = `Não foi possível salvar (${err.message}). Tente de novo.`;
   } finally {
-    $("salvarMaterial").disabled = false;
+    $("salvarEntrada").disabled = false;
   }
 });
 
