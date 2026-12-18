@@ -15,7 +15,7 @@
   body { margin:0; background:var(--fundo); color:var(--texto); font:15px/1.5 "Segoe UI", system-ui, sans-serif; }
   main { max-width:1100px; margin:0 auto; padding:24px 16px; }
   h1 { margin:0 0 16px; font-size:1.6rem; border-left:6px solid var(--agua); padding-left:12px; }
-  .barra { display:flex; gap:8px; margin-bottom:12px; }
+  .barra { display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap; }
   input, select, button { font:inherit; color:inherit; background:var(--papel); border:1px solid var(--linha); border-radius:6px; padding:8px 12px; }
   input { flex:1; min-width:0; }
   button { cursor:pointer; }
@@ -78,6 +78,13 @@
   .nav { display:flex; gap:8px; margin-bottom:16px; }
   .nav button[aria-current="true"] { background:var(--agua); border-color:var(--agua); color:var(--papel); font-weight:600; }
   .acoes { display:flex; justify-content:flex-end; gap:8px; margin-top:12px; }
+
+  /* Classificação combinada e filtros por coluna */
+  th button.ord { border:0; background:none; padding:0; border-radius:0; font:inherit; font-weight:600; color:inherit; cursor:pointer; white-space:nowrap; }
+  th button.ord:hover { color:var(--agua); }
+  .ind { color:var(--agua); font-size:.8em; }
+  tr.filtros th { padding:4px 14px 10px; }
+  tr.filtros input, tr.filtros select { width:100%; padding:4px 8px; font-size:.85rem; font-weight:400; }
 </style>
 </head>
 <body>
@@ -91,12 +98,32 @@
   <div class="barra">
     <input id="busca" type="search" placeholder="Buscar por número, fornecedor, local ou material" aria-label="Buscar entradas">
     <button id="atualizar">Atualizar</button>
+    <button id="limparFiltros">Limpar filtros e ordem</button>
     <button id="novaEntrada">Adicionar entrada</button>
   </div>
   <p id="status" role="status"></p>
   <div class="rolagem">
     <table>
-      <thead><tr><th>Número</th><th>Data</th><th>Fornecedor</th><th>Destino</th><th>Itens</th><th>Situação</th></tr></thead>
+      <thead>
+        <tr>
+          <th aria-sort="none"><button type="button" class="ord" data-ordenar="numero">Número <span class="ind"></span></button></th>
+          <th aria-sort="none"><button type="button" class="ord" data-ordenar="data">Data <span class="ind"></span></button></th>
+          <th aria-sort="none"><button type="button" class="ord" data-ordenar="fornecedor">Fornecedor <span class="ind"></span></button></th>
+          <th aria-sort="none"><button type="button" class="ord" data-ordenar="destino">Destino <span class="ind"></span></button></th>
+          <th aria-sort="none"><button type="button" class="ord" data-ordenar="itens">Itens <span class="ind"></span></button></th>
+          <th aria-sort="none"><button type="button" class="ord" data-ordenar="situacao">Situação <span class="ind"></span></button></th>
+        </tr>
+        <tr class="filtros">
+          <th><input data-filtro="numero" placeholder="Filtrar" aria-label="Filtrar por número"></th>
+          <th><input data-filtro="data" placeholder="dd/mm/aaaa" aria-label="Filtrar por data"></th>
+          <th><input data-filtro="fornecedor" placeholder="Filtrar" aria-label="Filtrar por fornecedor"></th>
+          <th><input data-filtro="destino" placeholder="Filtrar" aria-label="Filtrar por destino"></th>
+          <th><input data-filtro="itens" type="number" min="0" placeholder="Qtd" aria-label="Filtrar por quantidade de itens"></th>
+          <th><select data-filtro="situacao" aria-label="Filtrar por situação">
+            <option value="">Todas</option><option value="1">Conferida</option><option value="0">Pendente</option>
+          </select></th>
+        </tr>
+      </thead>
       <tbody id="lista"></tbody>
     </table>
   </div>
@@ -197,6 +224,78 @@ let aberta = null;          // id da entrada expandida
 let aba = "dados";          // "dados" ou "materiais"
 let editandoEntrada = null; // id da entrada em edição (null = nova)
 let editandoMaterial = null; // índice do material em edição (null = novo)
+
+// ---------- Classificação combinada e filtros por coluna ----------
+const colunas = {
+  numero:     e => e.numero,
+  data:       e => e["data-entrada"] ?? "",
+  fornecedor: e => e.fornecedor,
+  destino:    e => e["local-destino"],
+  itens:      e => (e.materiais ?? []).length,
+  situacao:   e => e.confere ? 1 : 0
+};
+const filtros = { numero:"", data:"", fornecedor:"", destino:"", itens:"", situacao:"" };
+let ordem = []; // [{ chave, dir }] ; o índice 0 é a prioridade principal
+
+const comparar = (x, y) => (typeof x === "number" && typeof y === "number")
+  ? x - y
+  : String(x ?? "").localeCompare(String(y ?? ""), "pt-BR", { numeric:true, sensitivity:"base" });
+
+// Ordena do critério menos importante para o mais importante (o sort é estável)
+function ordenar(itens) {
+  for (const { chave, dir } of [...ordem].reverse()) {
+    itens.sort((a, b) => dir * comparar(colunas[chave](a), colunas[chave](b)));
+  }
+  return itens;
+}
+
+function alternarOrdem(chave) {
+  const i = ordem.findIndex(o => o.chave === chave);
+  let dir = 1;
+  if (i >= 0) {
+    dir = ordem[i].dir === 1 ? -1 : 0; // asc -> desc -> remove
+    ordem.splice(i, 1);
+  }
+  if (dir) ordem.unshift({ chave, dir }); // o último clique vira a prioridade principal
+}
+
+function passaFiltros(e) {
+  const txt = k => String(k === "data" ? data(colunas.data(e)) : colunas[k](e) ?? "").toLowerCase();
+  return ["numero", "data", "fornecedor", "destino"].every(k => !filtros[k] || txt(k).includes(filtros[k]))
+    && (filtros.itens === "" || colunas.itens(e) === Number(filtros.itens))
+    && (filtros.situacao === "" || String(colunas.situacao(e)) === filtros.situacao);
+}
+
+const cabecalho = document.querySelector("#paginaEntregas thead");
+
+function atualizarCabecalho() {
+  cabecalho.querySelectorAll("[data-ordenar]").forEach(b => {
+    const i = ordem.findIndex(o => o.chave === b.dataset.ordenar);
+    b.querySelector(".ind").textContent = i < 0 ? "" : (ordem[i].dir === 1 ? "▲" : "▼") + (ordem.length > 1 ? i + 1 : "");
+    b.closest("th").setAttribute("aria-sort", i < 0 ? "none" : ordem[i].dir === 1 ? "ascending" : "descending");
+  });
+}
+
+cabecalho.addEventListener("click", ev => {
+  const b = ev.target.closest("[data-ordenar]");
+  if (!b) return;
+  alternarOrdem(b.dataset.ordenar);
+  mostrar();
+});
+cabecalho.addEventListener("input", ev => {
+  const k = ev.target.dataset.filtro;
+  if (!k) return;
+  filtros[k] = ev.target.value.trim().toLowerCase();
+  mostrar();
+});
+
+$("limparFiltros").addEventListener("click", () => {
+  ordem = [];
+  for (const k in filtros) filtros[k] = "";
+  busca.value = "";
+  cabecalho.querySelectorAll("[data-filtro]").forEach(c => c.value = "");
+  mostrar();
+});
 
 // Protege contra HTML digitado nos dados
 const esc = v => String(v ?? "-").replace(/[&<>"']/g,
@@ -315,8 +414,11 @@ function detalhe(e) {
 
 function mostrar() {
   const termo = busca.value.trim().toLowerCase();
-  const filtradas = entradas.filter(e => [e.numero, e.fornecedor, e["local-entrada"], e["local-destino"],
-    ...(e.materiais ?? []).map(i => nomeMaterial(i.id))].join(" ").toLowerCase().includes(termo));
+  const filtradas = ordenar(entradas.filter(e =>
+    [e.numero, e.fornecedor, e["local-entrada"], e["local-destino"],
+      ...(e.materiais ?? []).map(i => nomeMaterial(i.id))].join(" ").toLowerCase().includes(termo)
+    && passaFiltros(e)));
+  atualizarCabecalho();
 
   lista.innerHTML = filtradas.map(e => {
     const ativa = String(e.id) === aberta;
